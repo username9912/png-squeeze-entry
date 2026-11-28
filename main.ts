@@ -811,6 +811,7 @@ function optimalDeflate(data, opts = {}) {
   let litLens = FIXED_LIT_LENS.slice();
   let distLens = FIXED_DIST_LENS.slice();
   let parse = null;
+  let _prevBits = Infinity;
   for (let it = 0; it < iterations; it++) {
     const litCost = new Int32Array(288);
     const distCost = new Int32Array(30);
@@ -819,6 +820,8 @@ function optimalDeflate(data, opts = {}) {
     parse = optimalParse(data, matches, litCost, distCost);
     litLens = huffmanLengths(parse.litCounts);
     distLens = ensureDistCodes(huffmanLengths(parse.distCounts));
+    if (_prevBits - parse.bits < 32) break;
+    _prevBits = parse.bits;
   }
   const blocks = splitBlocks(data, parse.ops, segSize);
   const w = new BitWriter(Math.ceil(data.length / 2) + 4096);
@@ -882,7 +885,7 @@ function squeeze(rgba, width, height) {
   const opt = optimalDeflate(bestData, {
     maxChain: _dl <= 1048576 ? 256 : 192,
     iterations: _dl <= 1048576 ? 5 : 4,
-    segSize: 65536,
+    segSize: 32768,
   });
   if (opt.length < bestStream.length) bestStream = opt;
   return pngOfForm(width, height, form, new Uint8Array(bestStream.buffer, bestStream.byteOffset, bestStream.length));
