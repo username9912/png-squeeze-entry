@@ -884,7 +884,7 @@ function squeeze(rgba, width, height) {
   const _dl = bestData.length;
   const opt = optimalDeflate(bestData, {
     maxChain: _dl <= 1048576 ? 256 : 192,
-    iterations: _dl <= 1048576 ? 5 : 4,
+    iterations: _dl <= 1048576 ? 5 : 3,
     segSize: 32768,
   });
   if (opt.length < bestStream.length) bestStream = opt;
