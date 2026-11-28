@@ -522,17 +522,23 @@ const CANDIDATE_LENGTHS = (() => {
   return [...s].sort((a, b) => a - b);
 })();
 const CANDIDATE_SET = new Set(CANDIDATE_LENGTHS);
+const LEN_IDX = new Int32Array(259);
+const LEN_XTRA = new Int32Array(259);
+for (let l = 3; l <= 258; l++) { const ci = lengthCode(l); LEN_IDX[l] = ci; LEN_XTRA[l] = LENGTH_EXTRA[ci]; }
+const DIST_IDX = new Int32Array(32769);
+const DIST_XTRA = new Int32Array(32769);
+for (let d = 1; d <= 32768; d++) { const ci = distCode(d); DIST_IDX[d] = ci; DIST_XTRA[d] = DIST_EXTRA[ci]; }
 
 function optimalParse(data, matches, litCost, distCost) {
   const N = data.length;
   const { frLen, frDist, frCount } = matches;
-  const cost = new Float64Array(N + 1);
+  const cost = new Int32Array(N + 1);
   const choiceLen = new Int32Array(N + 1);
   const choiceDist = new Int32Array(N + 1);
-  const lenSymCost = new Float64Array(259);
-  for (let l = 3; l <= 258; l++) { const ci = lengthCode(l); lenSymCost[l] = litCost[257 + ci] + LENGTH_EXTRA[ci]; }
-  const distSymCost = new Float64Array(32769);
-  for (let d = 1; d <= 32768; d++) { const ci = distCode(d); distSymCost[d] = distCost[ci] + DIST_EXTRA[ci]; }
+  const lenSymCost = new Int32Array(259);
+  for (let l = 3; l <= 258; l++) lenSymCost[l] = litCost[257 + LEN_IDX[l]] + LEN_XTRA[l];
+  const distSymCost = new Int32Array(32769);
+  for (let d = 1; d <= 32768; d++) distSymCost[d] = distCost[DIST_IDX[d]] + DIST_XTRA[d];
   const BIG_LENGTHS = CANDIDATE_LENGTHS.filter((l) => l > 16);
   for (let i = N - 1; i >= 0; i--) {
     let best = litCost[data[i]] + cost[i + 1];
@@ -806,8 +812,8 @@ function optimalDeflate(data, opts = {}) {
   let distLens = FIXED_DIST_LENS.slice();
   let parse = null;
   for (let it = 0; it < iterations; it++) {
-    const litCost = new Float64Array(288);
-    const distCost = new Float64Array(30);
+    const litCost = new Int32Array(288);
+    const distCost = new Int32Array(30);
     for (let i = 0; i < 288; i++) litCost[i] = litLens[i] === 0 ? 16 : litLens[i];
     for (let i = 0; i < 30; i++) distCost[i] = distLens[i] === 0 ? 16 : distLens[i];
     parse = optimalParse(data, matches, litCost, distCost);
@@ -872,11 +878,11 @@ function squeeze(rgba, width, height) {
     const stream = deflateSync(bestData, opts);
     if (bestStream === null || stream.length < bestStream.length) bestStream = stream;
   }
-  const big = bestData.length > 1048576;
+  const _dl = bestData.length;
   const opt = optimalDeflate(bestData, {
-    maxChain: big ? 56 : 96,
-    iterations: 2,
-    segSize: 32768,
+    maxChain: _dl <= 1048576 ? 256 : 192,
+    iterations: _dl <= 1048576 ? 5 : 4,
+    segSize: 65536,
   });
   if (opt.length < bestStream.length) bestStream = opt;
   return pngOfForm(width, height, form, new Uint8Array(bestStream.buffer, bestStream.byteOffset, bestStream.length));
