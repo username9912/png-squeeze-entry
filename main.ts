@@ -427,7 +427,7 @@ class BitWriter {
   }
 }
 
-const FR_MAX = 6;
+const FR_MAX = 4;
 /** Match finding with hash chains. Per position stores a Pareto frontier of (len, dist) pairs:
  *  frLen/frDist at [i*FR_MAX + k], frCount[i] entries, sorted by len ascending (dist strictly increasing).
  *  For a length l, the best distance is the first entry with len >= l. */
@@ -455,9 +455,11 @@ function findMatches(data, maxChain) {
   // scratch frontier (len asc, dist strictly increasing)
   const sLen = new Int32Array(FR_MAX + 1);
   const sDist = new Int32Array(FR_MAX + 1);
+  let skipUntil = 0;
   for (let i = 0; i < N; i++) {
     if (i + 3 <= N) {
       const h = hashAt(i);
+      if (i < skipUntil) { prev[i] = head[h]; head[h] = i; continue; }
       let cand = head[h];
       let chain = 0;
       let fc = 0; // frontier count in scratch
@@ -502,6 +504,7 @@ function findMatches(data, maxChain) {
         chain++;
         if (bestLen >= 128 && chain >= 8) break;
       }
+      if (bestLen >= 128) skipUntil = i + bestLen;
       if (fc > 0) {
         frCount[i] = fc;
         const base = i * FR_MAX;
@@ -883,8 +886,8 @@ function squeeze(rgba, width, height) {
   }
   const _dl = bestData.length;
   const opt = optimalDeflate(bestData, {
-    maxChain: _dl <= 1048576 ? 256 : 192,
-    iterations: _dl <= 1048576 ? 5 : 3,
+    maxChain: _dl <= 1048576 ? 128 : 64,
+    iterations: 2,
     segSize: 32768,
   });
   if (opt.length < bestStream.length) bestStream = opt;
